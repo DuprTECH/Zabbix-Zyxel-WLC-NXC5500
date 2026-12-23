@@ -1,22 +1,16 @@
 zabbix_export:
-  version: '7.4'
+  version: '8.0'
   template_groups:
     - uuid: 307f4f8025ce4f7697c70b2c8367cd3c
       name: 'Templates/Network devices'
+  host_groups:
+    - uuid: 743466d5ea774127affba3ddd8874df1
+      name: APs
   templates:
     - uuid: a15ccea663ff4e0586ea4b271f20a5b9
       template: 'HW Zyxel WLC Discovery'
       name: 'HW Zyxel WLC Discovery'
-      description: |
-        Zyxel Wireless LAN Controller (NXC series) monitoring via SNMP. Tested on Zyxel NXC5500.
-        - WLC health: uptime, inventory (model, firmware, serial number, location)
-        - ICMP ping / loss / response time of the WLC
-        - LLD of managed access points: admin status, associated stations, IP/MAC, ICMP checks to each AP
-        - LLD of WLC interfaces: traffic, errors, operational status
-        
-        Requirements: Zabbix 7.4+, SNMP enabled on the WLC, fping on the server/proxy.
-        Source: https://github.com/DuprTECH/Zabbix-Zyxel-WLC-NXC5500
-        Contact / custom work: info@duprtech.sk
+      description: 'If you are interested, you can contact me and add a function, but I do not think that they are still particularly necessary for routine monitoring. priechodsk.dusan@gmail.com'
       groups:
         - name: 'Templates/Network devices'
       items:
@@ -170,135 +164,31 @@ zabbix_export:
                 operator: NOT_MATCHES_REGEX
           lifetime: 30d
           enabled_lifetime_type: DISABLE_NEVER
-          item_prototypes:
-            - uuid: a0cc4eee28f744abb75a8ae6e5894759
-              name: '{#APNAME} AP ADMIN Status'
-              type: SNMP_AGENT
-              snmp_oid: '1.3.6.1.4.1.890.1.15.3.5.11.1.6.{#SNMPINDEX}'
-              key: 'bsnApAdminStatus[{#APMAC}]'
-              history: 365d
-              valuemap:
-                name: 'Service state'
+          host_prototypes:
+            - uuid: 5ea64d6158d044c09d944cda06467ed8
+              host: 'zyxel-ap-{#APID}'
+              name: 'AP: {#APNAME} ({#IPADDRESS})'
+              inventory_mode: AUTOMATIC
+              group_links:
+                - group:
+                    name: APs
+              templates:
+                - name: 'HW Zyxel WLC Discovery AP'
+              macros:
+                - macro: '{$IPADDRESS}'
+                  value: '{#IPADDRESS}'
+                - macro: '{$SNMPINDEX}'
+                  value: '{#SNMPINDEX}'
               tags:
-                - tag: Application
-                  value: 'AP Status'
-            - uuid: 8d5bf66153af4ec99ffef86826c7d07a
-              name: '{#APNAME} AP Base MAC Address'
-              type: SNMP_AGENT
-              snmp_oid: '1.3.6.1.4.1.890.1.15.3.5.11.1.2.{#SNMPINDEX}'
-              key: 'bsnApBaseMac[{#APMAC}]'
-              delay: 1h
-              history: 7d
-              value_type: TEXT
-              tags:
-                - tag: Application
-                  value: 'AP data'
-            - uuid: 2c13b709ebf24214bbe7d2aa185b778a
-              name: '{#APNAME} AP Total associated stations'
-              type: SNMP_AGENT
-              snmp_oid: '1.3.6.1.4.1.890.1.15.3.5.11.1.5.{#SNMPINDEX}'
-              key: 'bsnApIfNoOfUsers0[{#APMAC}]'
-              history: 365d
-              trends: 30d
-              description: 'No of Users associated with this radio.'
-              tags:
-                - tag: Application
-                  value: 'AP Status'
-            - uuid: 3eea5ffa10a9482bba10f51040a20cc6
-              name: '{#APNAME} AP Management IP'
-              type: SNMP_AGENT
-              snmp_oid: '1.3.6.1.4.1.890.1.15.3.5.11.1.4.{#SNMPINDEX}'
-              key: 'bsnApIpAddress[{#APMAC}]'
-              delay: 1h
-              history: 7d
-              value_type: TEXT
-              description: 'Clients (Mobile Stations)'
-              tags:
-                - tag: Application
-                  value: 'AP data'
-            - uuid: 3278ba9bb90c49a18ee0e7aafe267290
-              name: '{#APNAME} AP ({#IPADDRESS}) ICMP Ping loss'
-              type: SIMPLE
-              key: 'icmppingloss[{#IPADDRESS},10,,24,]'
-              delay: 5m
-              history: 90d
-              value_type: FLOAT
-              units: '%'
-              tags:
-                - tag: Application
-                  value: 'AP Status'
-            - uuid: 6aa75e062ea642869c83be241762b8c8
-              name: '{#APNAME} AP ({#IPADDRESS}) ICMP Ping time'
-              type: SIMPLE
-              key: 'icmppingsec[{#IPADDRESS},1,,24,]'
-              delay: 5m
-              history: 90d
-              value_type: FLOAT
-              units: s
-              tags:
-                - tag: Application
-                  value: 'AP Status'
-            - uuid: 953c845688d34b9da7e43acd2e167e6b
-              name: '{#APNAME} AP ({#IPADDRESS}) ICMP Alive'
-              type: SIMPLE
-              key: 'icmpping[{#IPADDRESS},1,,24,]'
-              history: 90d
-              valuemap:
-                name: 'Service state'
-              tags:
-                - tag: Application
-                  value: 'AP Status'
-          trigger_prototypes:
-            - uuid: 35937cd3617c4f5d8884453e7e9645f9
-              expression: 'min(/HW Zyxel WLC Discovery/icmppingloss[{#IPADDRESS},10,,24,],30m)>{$ICMP_LOSS_WARN_AP} and min(/HW Zyxel WLC Discovery/icmppingloss[{#IPADDRESS},10,,24,],30m)<100 and last(/HW Zyxel WLC Discovery/sysUpTimeInstance)>15m'
-              name: 'WIFI AP: {#APNAME} [{#IPADDRESS}] High ICMP ping loss'
-              priority: AVERAGE
-              manual_close: 'YES'
-              dependencies:
-                - name: 'WIFI AP: {#APNAME} [{#IPADDRESS}] Unavailable by ICMP ping'
-                  expression: 'avg(/HW Zyxel WLC Discovery/icmpping[{#IPADDRESS},1,,24,],5m)=0 and last(/HW Zyxel WLC Discovery/sysUpTimeInstance)>10m and  last(/HW Zyxel WLC Discovery/bsnApAdminStatus[{#APMAC}])<>0'
-            - uuid: 20a36cb2b454410681b734ba4d81ddc7
-              expression: 'avg(/HW Zyxel WLC Discovery/icmppingsec[{#IPADDRESS},1,,24,],30m)>{$ICMP_RESPONSE_TIME_WARN_AP} and last(/HW Zyxel WLC Discovery/sysUpTimeInstance)>10m'
-              name: 'WIFI AP: {#APNAME} [{#IPADDRESS}] High ICMP ping response time'
-              priority: WARNING
-              dependencies:
-                - name: 'WIFI AP: {#APNAME} [{#IPADDRESS}] High ICMP ping loss'
-                  expression: 'min(/HW Zyxel WLC Discovery/icmppingloss[{#IPADDRESS},10,,24,],30m)>{$ICMP_LOSS_WARN_AP} and min(/HW Zyxel WLC Discovery/icmppingloss[{#IPADDRESS},10,,24,],30m)<100 and last(/HW Zyxel WLC Discovery/sysUpTimeInstance)>15m'
-                - name: 'WIFI AP: {#APNAME} [{#IPADDRESS}] Unavailable by ICMP ping'
-                  expression: 'avg(/HW Zyxel WLC Discovery/icmpping[{#IPADDRESS},1,,24,],5m)=0 and last(/HW Zyxel WLC Discovery/sysUpTimeInstance)>10m and  last(/HW Zyxel WLC Discovery/bsnApAdminStatus[{#APMAC}])<>0'
-            - uuid: 93ab97e2782c490b908a8122a367c93b
-              expression: 'avg(/HW Zyxel WLC Discovery/icmpping[{#IPADDRESS},1,,24,],5m)=0 and last(/HW Zyxel WLC Discovery/sysUpTimeInstance)>10m and  last(/HW Zyxel WLC Discovery/bsnApAdminStatus[{#APMAC}])<>0'
-              name: 'WIFI AP: {#APNAME} [{#IPADDRESS}] Unavailable by ICMP ping'
-              priority: AVERAGE
-              manual_close: 'YES'
-          graph_prototypes:
-            - uuid: 0eac4cd9728647ba8756e1101de884ae
-              name: '{#APNAME} [{#IPADDRESS}] Associated stations'
-              show_work_period: 'NO'
-              show_triggers: 'NO'
-              ymin_type_1: FIXED
-              graph_items:
-                - sortorder: '1'
-                  color: 0080FF
-                  item:
-                    host: 'HW Zyxel WLC Discovery'
-                    key: 'bsnApIfNoOfUsers0[{#APMAC}]'
-            - uuid: 14595d44273646e6903c45fa62dc446f
-              name: '{#APNAME} [{#IPADDRESS}] Ping a loss'
-              graph_items:
-                - sortorder: '1'
-                  drawtype: BOLD_LINE
-                  color: 0080FF
-                  yaxisside: RIGHT
-                  item:
-                    host: 'HW Zyxel WLC Discovery'
-                    key: 'icmppingsec[{#IPADDRESS},1,,24,]'
-                - sortorder: '2'
-                  drawtype: GRADIENT_LINE
-                  color: FF0000
-                  item:
-                    host: 'HW Zyxel WLC Discovery'
-                    key: 'icmppingloss[{#IPADDRESS},10,,24,]'
+                - tag: target
+                  value: zyxel-ap
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var d = JSON.parse(value), a = Array.isArray(d) ? d : d.data;
+                  a.forEach(function (r) { r['{#APID}'] = String(r['{#APMAC}'] || '').toLowerCase().replace(/[^0-9a-f]/g, ''); });
+                  return JSON.stringify(d);
         - uuid: 52082876fe184029ad2f052214e4acbc
           name: 'WLC Clients data'
           type: SNMP_AGENT
@@ -537,7 +427,7 @@ zabbix_export:
               newvalue: Down
             - value: '1'
               newvalue: Up
-        - uuid: aaec8955532d4bbcae6514f6ce7c1d4c
+        - uuid: b99dd7ba1a684f4cb76f8a17764f0586
           name: 'Service state 1'
           mappings:
             - value: '0'
@@ -570,3 +460,199 @@ zabbix_export:
               newvalue: notPresent
             - value: '7'
               newvalue: lowerLayerDown
+    - uuid: 30a53189985848faa74df3f6330a23ca
+      template: 'HW Zyxel WLC Discovery AP'
+      name: 'HW Zyxel WLC Discovery AP'
+      description: 'Zyxel AP discovered as a host by HW Zyxel WLC Discovery (host prototype). The host inherits the WLC SNMP interface; AP items are read from the Zyxel MIB on the WLC using {$SNMPINDEX}, ICMP checks go to {$IPADDRESS}.'
+      groups:
+        - name: 'Templates/Network devices'
+      items:
+        - uuid: cfe847631973460bb6ca86dbd90cfb04
+          name: 'AP Admin Status'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.890.1.15.3.5.11.1.6.{$SNMPINDEX}'
+          key: bsnApAdminStatus
+          history: 365d
+          valuemap:
+            name: 'Service state'
+          tags:
+            - tag: component
+              value: ap
+        - uuid: d5bf6e6e2d444864b83c9f5b8008a034
+          name: 'AP Total associated stations'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.890.1.15.3.5.11.1.5.{$SNMPINDEX}'
+          key: bsnApIfNoOfUsers0
+          history: 365d
+          trends: 30d
+          tags:
+            - tag: component
+              value: ap
+        - uuid: 57663b2e64be4d58af2fb96d69fe7055
+          name: 'AP Management IP'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.890.1.15.3.5.11.1.4.{$SNMPINDEX}'
+          key: bsnApIpAddress
+          delay: 1h
+          history: 7d
+          value_type: CHAR
+          tags:
+            - tag: component
+              value: ap
+        - uuid: a7b21f8b0f4d4a8391b282439acb5557
+          name: 'AP Name'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.890.1.15.3.5.11.1.3.{$SNMPINDEX}'
+          key: bsnApName
+          delay: 1h
+          history: 7d
+          value_type: CHAR
+          inventory_link: NAME
+          tags:
+            - tag: component
+              value: ap
+        - uuid: 6051d6e095734fefab9559843e31f241
+          name: 'AP Base MAC Address'
+          type: SNMP_AGENT
+          snmp_oid: '1.3.6.1.4.1.890.1.15.3.5.11.1.2.{$SNMPINDEX}'
+          key: device.mac
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'AP base MAC address, normalized to aa:bb:cc:dd:ee:ff. Used by zabbix_dependency_updater.py to set trigger dependencies from the switch FDB.'
+          inventory_link: MACADDRESS_A
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  
+                  var m = value.match(/([0-9A-Fa-f]{1,2}(?:[:\s-][0-9A-Fa-f]{1,2}){5})/);
+                  if (!m) throw 'No MAC address';
+                  return m[1].split(/[:\s-]+/).map(function (x) { return ('0' + x).slice(-2).toLowerCase(); }).join(':');
+                  
+          tags:
+            - tag: component
+              value: ap
+        - uuid: 6beda1f71a634cba95912f233e829958
+          name: 'AP ICMP Ping loss'
+          type: SIMPLE
+          key: 'icmppingloss[{$IPADDRESS},10,,24,]'
+          delay: 5m
+          history: 90d
+          value_type: FLOAT
+          units: '%'
+          tags:
+            - tag: component
+              value: ap
+        - uuid: a03f4a98d1234e3d8b1533f03d41933f
+          name: 'AP ICMP Ping time'
+          type: SIMPLE
+          key: 'icmppingsec[{$IPADDRESS},1,,24,]'
+          delay: 5m
+          history: 90d
+          value_type: FLOAT
+          units: s
+          tags:
+            - tag: component
+              value: ap
+        - uuid: 6c0a0da799014e3b9d4e0b8c24df8ace
+          name: 'AP ICMP Alive'
+          type: SIMPLE
+          key: 'icmpping[{$IPADDRESS},1,,24,]'
+          history: 90d
+          valuemap:
+            name: 'Service state'
+          tags:
+            - tag: component
+              value: ap
+        - uuid: 3fab83f4038943c6b4dcbb5757445d32
+          name: 'WLC Uptime'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.3.0
+          key: wlc.uptime
+          delay: 5m
+          history: 7d
+          trends: '0'
+          units: uptime
+          description: 'WLC uptime (through the inherited WLC interface). Used to suppress AP triggers after a WLC reboot.'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.01'
+          tags:
+            - tag: component
+              value: ap
+      tags:
+        - tag: class
+          value: network
+        - tag: target
+          value: zyxel-ap
+      macros:
+        - macro: '{$ICMP_LOSS_WARN_AP}'
+          value: '30'
+        - macro: '{$ICMP_RESPONSE_TIME_WARN_AP}'
+          value: '0.30'
+        - macro: '{$IPADDRESS}'
+          description: 'AP IP address (set by the host prototype)'
+        - macro: '{$SNMPINDEX}'
+          description: 'AP index in the Zyxel AP table on the WLC (set by the host prototype)'
+      valuemaps:
+        - uuid: 23b8850204eb46e78434cfa74cbcd54e
+          name: 'Service state'
+          mappings:
+            - value: '0'
+              newvalue: Down
+            - value: '1'
+              newvalue: Up
+  triggers:
+    - uuid: 3980987fbb4c40bab435ec595323544a
+      expression: 'min(/HW Zyxel WLC Discovery AP/icmppingloss[{$IPADDRESS},10,,24,],30m)>{$ICMP_LOSS_WARN_AP} and min(/HW Zyxel WLC Discovery AP/icmppingloss[{$IPADDRESS},10,,24,],30m)<100 and last(/HW Zyxel WLC Discovery AP/wlc.uptime)>15m'
+      name: 'High ICMP ping loss'
+      priority: AVERAGE
+      dependencies:
+        - name: 'Unavailable by ICMP ping'
+          expression: 'avg(/HW Zyxel WLC Discovery AP/icmpping[{$IPADDRESS},1,,24,],5m)=0 and last(/HW Zyxel WLC Discovery AP/wlc.uptime)>10m and last(/HW Zyxel WLC Discovery AP/bsnApAdminStatus)<>0'
+      tags:
+        - tag: component
+          value: ap
+    - uuid: 96b4246b93864dbaba65d8ea48024212
+      expression: 'avg(/HW Zyxel WLC Discovery AP/icmppingsec[{$IPADDRESS},1,,24,],30m)>{$ICMP_RESPONSE_TIME_WARN_AP} and last(/HW Zyxel WLC Discovery AP/wlc.uptime)>10m'
+      name: 'High ICMP ping response time'
+      priority: WARNING
+      dependencies:
+        - name: 'High ICMP ping loss'
+          expression: 'min(/HW Zyxel WLC Discovery AP/icmppingloss[{$IPADDRESS},10,,24,],30m)>{$ICMP_LOSS_WARN_AP} and min(/HW Zyxel WLC Discovery AP/icmppingloss[{$IPADDRESS},10,,24,],30m)<100 and last(/HW Zyxel WLC Discovery AP/wlc.uptime)>15m'
+        - name: 'Unavailable by ICMP ping'
+          expression: 'avg(/HW Zyxel WLC Discovery AP/icmpping[{$IPADDRESS},1,,24,],5m)=0 and last(/HW Zyxel WLC Discovery AP/wlc.uptime)>10m and last(/HW Zyxel WLC Discovery AP/bsnApAdminStatus)<>0'
+      tags:
+        - tag: component
+          value: ap
+    - uuid: a637f66ef57b46529f29f4f3c13e9da4
+      expression: 'avg(/HW Zyxel WLC Discovery AP/icmpping[{$IPADDRESS},1,,24,],5m)=0 and last(/HW Zyxel WLC Discovery AP/wlc.uptime)>10m and last(/HW Zyxel WLC Discovery AP/bsnApAdminStatus)<>0'
+      name: 'Unavailable by ICMP ping'
+      priority: AVERAGE
+      tags:
+        - tag: component
+          value: ap
+  graphs:
+    - uuid: 4f4118b31b5f460b916a53c7b07dfb5b
+      name: 'AP Associated stations'
+      graph_items:
+        - drawtype: GRADIENT_LINE
+          color: 1A7C11
+          item:
+            host: 'HW Zyxel WLC Discovery AP'
+            key: bsnApIfNoOfUsers0
+    - uuid: 31a4855947a54d4c8ec3c212c0af3255
+      name: 'AP ping and loss'
+      graph_items:
+        - color: 1E88E5
+          item:
+            host: 'HW Zyxel WLC Discovery AP'
+            key: 'icmppingsec[{$IPADDRESS},1,,24,]'
+        - sortorder: '1'
+          color: E53935
+          yaxisside: RIGHT
+          item:
+            host: 'HW Zyxel WLC Discovery AP'
+            key: 'icmppingloss[{$IPADDRESS},10,,24,]'
